@@ -30,7 +30,7 @@ dependencies = [
   "django-storages[s3]==1.14.6",
   "email-validator>=2.3.0",
   "flower==2.0.1",
-  "gunicorn==25.1.0",
+  "gunicorn==27.0.1",
   "hiredis==3.3.1",
   "passlib>=1.7.4",
   "pillow==12.1.1",
