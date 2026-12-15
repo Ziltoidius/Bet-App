@@ -300,12 +300,13 @@ def format_yellow_card_message(*, heading, matchup, forecast, target):
     score = forecast.sample.fixture.get("goals") or {}
     burst_minutes = minute - forecast.burst_start_minute
     return (
-        f"<b>{escape(heading)}</b>\n{escape(matchup)}\n"
+        f"<b>{target}+ amarillas totales</b>\n"
+        f"<b>Probabilidad estimada: {forecast.probabilities[str(target)]:.0%}</b>\n\n"
+        f"{escape(heading)}\n{escape(matchup)}\n"
         f"Minuto de la señal {minute}{score_suffix(score)}\n"
-        f"<b>{target}+ amarillas totales</b> al final del tiempo reglamentario\n"
         f"Amarillas en la señal: {forecast.current_cards} · "
         f"{forecast.burst_cards} en {burst_minutes} min\n"
-        f"<b>Probabilidad estimada: {forecast.probabilities[str(target)]:.0%}</b>"
+        "Al final del tiempo reglamentario"
     )
 
 
@@ -345,7 +346,7 @@ def corner_message(alert):
         heading=(
             f"Alerta de tiros de esquina · {match.season.competition.name}\n{match}"
         ),
-        team=str(team),
+        team=str(team) if team else "Total del partido",
         minute=alert.sample.elapsed_minute,
         score=alert.sample.fixture.get("goals") or {},
         forecast={
@@ -389,14 +390,14 @@ def format_market_message(*, heading, matchup, scope, sample, quote):
     missing = "Falta" if quote["required_corners"] == 1 else "Faltan"
     score = sample.fixture.get("goals") or {}
     return (
-        f"<b>{escape(heading)}</b>\n{escape(matchup)}\n"
+        f"<b>Más de {escape(str(quote['line']))} córners · {escape(scope)}</b>\n"
+        f"<b>Probabilidad estimada: {quote['probability']:.0%}</b>\n\n"
+        f"{escape(heading)}\n{escape(matchup)}\n"
         f"Minuto {escape(str(sample.elapsed_minute))}{score_suffix(score)}\n"
-        f"<b>{escape(scope)}</b> · Más de {quote['line']} "
-        "córners en tiempo reglamentario\n"
         f"Córners actuales: {quote['current_corners']} · "
         f"{missing} {quote['required_corners']}\n"
-        f"<b>Probabilidad estimada: {quote['probability']:.0%}</b> · "
-        f"Cuota API-Football: {quote['decimal_odds']:g}"
+        f"Cuota API-Football: {quote['decimal_odds']:g}\n"
+        "Al final del tiempo reglamentario"
     )
 
 
@@ -413,12 +414,12 @@ def format_corner_message(*, heading, team, minute, score, forecast):
     needed = max(threshold - corners, 0)
     missing = "Falta" if needed == 1 else "Faltan"
     return (
-        f"<b>{escape(title)}</b>\n{escape(matchup)}\n"
+        f"<b>{threshold}+ tiros de esquina · {escape(team)}</b>\n"
+        f"<b>Probabilidad estimada: {forecast['probability']:.0%}</b>\n\n"
+        f"{escape(title)}\n{escape(matchup)}\n"
         f"Minuto {escape(str(minute))}{score_suffix(score)}\n"
-        f"<b>{escape(team)}</b>: {corners} tiros de esquina · Meta: {threshold}+\n"
-        f"{missing} {needed} para la meta\n"
-        f"<b>Probabilidad estimada: {forecast['probability']:.0%}</b> "
-        "al final del tiempo reglamentario"
+        f"Tiros de esquina actuales: {corners} · {missing} {needed}\n"
+        "Al final del tiempo reglamentario"
     )
 
 

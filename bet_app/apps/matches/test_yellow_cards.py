@@ -156,7 +156,8 @@ def test_fresh_yellow_card_alert_is_sent_once(
     transport.assert_called_once()
     _, chat_id, message = transport.call_args.args
     assert chat_id == CHAT_ID
-    assert "<b>4+ amarillas totales</b>" in message
+    assert message.splitlines()[0] == "<b>4+ amarillas totales</b>"
+    assert message.splitlines()[1].startswith("<b>Probabilidad estimada: ")
     assert "Amarillas en la señal: 2 · 2 en 10 min" in message
 
     delivery = TelegramYellowCardDelivery.objects.select_related("alert").get()
