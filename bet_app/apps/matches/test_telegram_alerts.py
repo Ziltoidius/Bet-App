@@ -102,8 +102,10 @@ def test_delivery_records_success_and_does_not_repeat_an_unconfirmed_send(
     assert payload["chat_id"] == CHAT_ID
     assert payload["photo"] == logo
     assert payload["parse_mode"] == "HTML"
-    assert "<b>Home &amp; Co</b>: 4 tiros de esquina · Meta: 5+" in payload["caption"]
-    assert "Probabilidad estimada: 80%" in payload["caption"]
+    assert payload["caption"].splitlines()[:2] == [
+        "<b>5+ tiros de esquina · Home &amp; Co</b>",
+        "<b>Probabilidad estimada: 80%</b>",
+    ]
 
     page = admin_client.get(
         reverse("admin:matches_telegramcornerdelivery_change", args=[sent.pk])
@@ -158,10 +160,15 @@ def test_explicit_demo_uses_fictional_alert_data(monkeypatch):
     send.assert_called_once()
     token, chat_id, message = send.call_args.args
     assert (token, chat_id) == (TOKEN, CHAT_ID)
-    assert message.startswith("<b>DEMO · Alerta de tiros de esquina")
+    assert message.splitlines()[:4] == [
+        "<b>5+ tiros de esquina · Atlético del Valle</b>",
+        "<b>Probabilidad estimada: 76%</b>",
+        "",
+        "DEMO · Alerta de tiros de esquina · Liga de ejemplo",
+    ]
     assert "Minuto 67 · Marcador 1-1" in message
-    assert "4 tiros de esquina · Meta: 5+" in message
-    assert "76%</b> al final del tiempo reglamentario" in message
+    assert "Tiros de esquina actuales: 4 · Falta 1" in message
+    assert message.endswith("Al final del tiempo reglamentario")
 
 
 def test_rejected_photo_falls_back_to_formatted_text(monkeypatch):
@@ -275,7 +282,12 @@ def test_yellow_card_demo_and_schedule_are_independent(monkeypatch):
 
     call_command("telegram_yellow_card_alerts", "--send-test")
     sender.assert_called_once()
-    assert sender.call_args.args[2].startswith("<b>DEMO · Tarjetas amarillas")
+    assert sender.call_args.args[2].splitlines()[:4] == [
+        "<b>4+ amarillas totales</b>",
+        "<b>Probabilidad estimada: 66%</b>",
+        "",
+        "DEMO · Tarjetas amarillas · Liga de ejemplo",
+    ]
     assert not TelegramYellowCardDelivery.objects.exists()
 
 

@@ -203,7 +203,8 @@ def test_v3_delivers_one_fresh_alert_and_ignores_v1(live_corner_quotes, monkeypa
     assert push_telegram_corner_alerts.run(since, "v3")["sent"] == 0
     send.assert_called_once()
     message = send.call_args.args[2]
-    assert "Total del partido</b> · Más de 7.5" in message
+    assert message.splitlines()[0] == "<b>Más de 7.5 córners · Total del partido</b>"
+    assert message.splitlines()[1].startswith("<b>Probabilidad estimada: ")
     assert "Cuota API-Football: 2" in message
     assert TelegramCornerDelivery.objects.get().alert == alert
 
