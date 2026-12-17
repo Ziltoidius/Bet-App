@@ -22,7 +22,11 @@ shared_env="$HOME/shared/.env"
 processes=(bet-celery-worker bet-celery-beat)
 # Includes the running release, so two earlier releases stay for rollback.
 releases_to_keep=3
-health_wait_seconds=20
+# Processes must stay up at least this long before the release counts as live.
+stability_seconds=20
+# The shared server is often under heavy load, and a fresh worker can take
+# over a minute to boot after the old one finishes its running tasks.
+worker_ready_timeout_seconds=180
 
 export DJANGO_SETTINGS_MODULE=config.settings.production
 export DJANGO_READ_DOT_ENV_FILE=True
@@ -58,18 +62,28 @@ for process in json.load(sys.stdin):
 ' "${processes[@]}"
 }
 
-# Healthy means every process is online, none restarted during the wait, and
-# the worker answers a ping through the broker.
+# Healthy means the worker answers a ping through the broker within the
+# timeout, and after at least the stability window every process is online
+# and none restarted.
 release_is_healthy() {
   local states_after_restart states_after_wait
+  local started=$SECONDS
+  local deadline=$((started + worker_ready_timeout_seconds))
   states_after_restart=$(process_states)
-  sleep "$health_wait_seconds"
+  sleep "$stability_seconds"
+  until .venv/bin/celery -A config.celery_app inspect ping --timeout 5 >/dev/null 2>&1; do
+    if [ "$SECONDS" -ge "$deadline" ]; then
+      echo "The worker did not answer a ping within ${worker_ready_timeout_seconds}s." >&2
+      return 1
+    fi
+    sleep 5
+  done
+  echo "The worker answered a ping after $((SECONDS - started))s."
   states_after_wait=$(process_states)
   echo "$states_after_wait"
   [ "$(wc -l <<<"$states_after_wait")" -eq "${#processes[@]}" ] \
     && ! grep -qv " online " <<<"$states_after_wait" \
-    && [ "$states_after_restart" = "$states_after_wait" ] \
-    && .venv/bin/celery -A config.celery_app inspect ping --timeout 10 >/dev/null
+    && [ "$states_after_restart" = "$states_after_wait" ]
 }
 
 echo "Preparing release $release_name"
@@ -77,7 +91,8 @@ mkdir -p "$release_dir"
 tar -xzf "$upload_dir/release.tar.gz" -C "$release_dir"
 ln -s "$shared_env" "$release_dir/.env"
 cd "$release_dir"
-"$HOME/.local/bin/uv" sync --frozen --no-dev
+# Compiling bytecode here, before the switch, shortens the worker's first boot.
+"$HOME/.local/bin/uv" sync --frozen --no-dev --compile-bytecode
 .venv/bin/python manage.py check
 # Migrations run before the switch, so the running release must tolerate the
 # new schema for a few seconds. Rolling back the code does not revert them.

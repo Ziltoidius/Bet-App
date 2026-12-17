@@ -2,9 +2,9 @@
 
 - Date 2026-12-17
 - Type feature
-- Branch `feature/ci-cd-deploy`
+- Branch `feature/ci-cd-deploy`, then `hotfix/deploy-health-wait`
 - Status in progress
-- Pull request [#109](https://github.com/mfloresmtz9901/Bet-App/pull/109)
+- Pull request [#109](https://github.com/Ziltoidius/Bet-App/pull/109)
 
 ## Requirement and scope
 
@@ -27,7 +27,8 @@ on CI, so this change also restores Postgres 17.
       without Markdown files.
 - [x] A release that fails to unpack, install, check or migrate leaves the
       running release untouched.
-- [x] A release whose processes do not stay online is rolled back.
+- [x] A release whose processes do not stay online, or whose worker does
+      not answer a ping, is rolled back.
 - [ ] CI passes on `main` with Postgres 17. It passed on the pull request.
 - [ ] The first deploy from GitHub Actions succeeds.
 
@@ -51,13 +52,14 @@ production `.env` lives in `~/shared/.env`, and each release links to it.
 The script runs these steps:
 
 1. Unpack the archive into a new release directory and link the shared `.env`.
-2. Run `uv sync --frozen --no-dev`, `manage.py check` and
+2. Run `uv sync --frozen --no-dev --compile-bytecode`, `manage.py check` and
    `manage.py migrate --noinput` with `config.settings.production`.
 3. Switch the symlink atomically and run `pm2 restart` on
    `bet-celery-worker` and `bet-celery-beat`.
-4. Wait 20 seconds. The release is healthy when both processes are
-   `online`, neither restarted during the wait, and
-   `celery inspect ping` gets an answer from the worker.
+4. Wait 20 seconds, then retry `celery inspect ping` every 5 seconds until
+   the worker answers, for up to 180 seconds after the restart. The release
+   is healthy when the worker answers, both processes are `online`, and
+   neither restarted since the restart.
 5. When healthy, `pm2 save` and prune to the three newest releases. When
    not, switch the symlink back, restart, and fail the job.
 
@@ -69,6 +71,14 @@ Migrations run before the switch and are not reverted by a rollback. A
 migration must stay compatible with the running release until the restart.
 `pm2 restart` waits up to 30 seconds (`kill_timeout`) for running tasks
 before the worker is stopped.
+
+The first deploy from Actions failed its health check with the original
+fixed window of 20 seconds plus a 10-second ping. The server had a load
+average of 24 on 4 cores and 5.6 of 6 GB of swap in use. The old worker
+used the full 30-second `kill_timeout`, and the new worker took 37 seconds
+to print its banner, so the ping gave up seconds before the worker was
+ready. The health check now polls the ping with a 180-second limit, and
+`--compile-bytecode` moves bytecode compilation before the switch.
 
 ### Configuration
 
@@ -145,15 +155,23 @@ pm2 save
 - CI on pull request #109 (run 50156480330): `linter` and `pytest`
   passed with Postgres 17, including `Check DB Migrations`. `deploy` was
   skipped, as expected for a pull request.
+- The `production` environment, limited to `main`, and its four secrets were
+  created on `Ziltoidius/Bet-App`.
+- First deploy from Actions after merging #109 (run 50160703032, `c9a8c0e`):
+  `linter` and `pytest` passed on `main`. `deploy` printed
+  `Error: No nodes replied within time constraint` and
+  `Release 20261217T212620Z-c9a8c0e is unhealthy`. It then restored
+  `20261217T204808Z-aebcb5a`, removed the failed release, and the worker
+  logged `ready` again. This exercised the rollback path on the server.
+- Ran the fixed script on the server as the deploy user for `aebcb5a`. It
+  printed `The worker answered a ping after 29s.` and
+  `Release 20261217T213202Z-aebcb5a is live`. The old fixed window would have
+  given up at 30 seconds.
 
 Pending:
 
-- The rollback after a failed health check has not run on the server. It
-  would need a release that breaks the worker in production.
-- The `production` environment and its secrets must exist before the first
-  deploy from GitHub Actions.
+- A successful deploy from GitHub Actions with the fixed health check.
 
 ## Handoff
 
-Next step: create the `production` environment and its secrets. Then open the
-pull request, merge it once CI passes, and watch the first `deploy` job.
+Next step: merge the health check fix and watch the `deploy` job on `main`.
