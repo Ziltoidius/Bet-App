@@ -4,6 +4,7 @@
 - Type feature
 - Branch `feature/ci-cd-deploy`
 - Status in progress
+- Pull request [#109](https://github.com/mfloresmtz9901/Bet-App/pull/109)
 
 ## Requirement and scope
 
@@ -27,7 +28,7 @@ on CI, so this change also restores Postgres 17.
 - [x] A release that fails to unpack, install, check or migrate leaves the
       running release untouched.
 - [x] A release whose processes do not stay online is rolled back.
-- [ ] CI passes on `main` with Postgres 17.
+- [ ] CI passes on `main` with Postgres 17. It passed on the pull request.
 - [ ] The first deploy from GitHub Actions succeeds.
 
 ## Implementation
@@ -141,13 +142,14 @@ pm2 save
   new release directory.
 - Sent a corrupt archive. The script exited with status 2 and removed the
   failed release and the upload. The live release did not change.
+- CI on pull request #109 (run 50156480330): `linter` and `pytest`
+  passed with Postgres 17, including `Check DB Migrations`. `deploy` was
+  skipped, as expected for a pull request.
 
 Pending:
 
 - The rollback after a failed health check has not run on the server. It
   would need a release that breaks the worker in production.
-- CI on the pull request has to confirm that the Postgres 17 fix restores
-  `Check DB Migrations` and the tests.
 - The `production` environment and its secrets must exist before the first
   deploy from GitHub Actions.
 
