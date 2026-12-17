@@ -46,6 +46,12 @@ updates:
     # Every weekday
     schedule:
       interval: 'daily'
+    # Postgres 18+ images need a new data volume layout and pg_upgrade for
+    # existing local data, so major Postgres upgrades are done by hand.
+    ignore:
+      - dependency-name: 'postgres'
+        update-types:
+          - 'version-update:semver-major'
 
   # Enable version updates for Docker Compose files
   - package-ecosystem: 'docker-compose'
