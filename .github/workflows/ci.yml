@@ -14,6 +14,9 @@ on:
     branches: ['main']
     paths-ignore: ['docs/**']
 
+  # Redeploys main by hand after the checks pass.
+  workflow_dispatch:
+
 concurrency:
   group: ${{ github.head_ref || github.run_id }}
   cancel-in-progress: true
@@ -46,10 +49,10 @@ jobs:
           cp .envs/.local/.postgres.example .envs/.local/.postgres
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Build and cache local backend
-        uses: docker/bake-action@v6
+        uses: docker/bake-action@v7
         with:
           push: false
           load: true
@@ -62,7 +65,7 @@ jobs:
             postgres.cache-to=type=gha,scope=postgres-cached-tests,mode=max
 
       - name: Build and cache docs
-        uses: docker/bake-action@v6
+        uses: docker/bake-action@v7
         with:
           push: false
           load: true
@@ -82,3 +85,47 @@ jobs:
 
       - name: Tear down the Stack
         run: docker compose -f docker-compose.local.yml down
+
+  # Deploys the Celery worker and beat to the pm2 server after every check
+  # passes on main. See .github/scripts/deploy_pm2.sh for the server steps.
+  deploy:
+    needs: [linter, pytest]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout Code Repository
+        uses: actions/checkout@v6
+
+      # Only runtime files reach the server: no docs, scripts or Markdown.
+      - name: Build release archive
+        run: >-
+          git archive --format=tar.gz --output=release.tar.gz HEAD
+          bet_app config locale manage.py pyproject.toml uv.lock .python-version
+          ':(exclude)*.md'
+
+      - name: Configure SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Deploy release
+        env:
+          DEPLOY_TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+        run: |
+          ssh_options=(-i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes)
+          release_name="$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_SHA::7}"
+          upload_dir=$(ssh "${ssh_options[@]}" "$DEPLOY_TARGET" mktemp -d)
+          # shellcheck disable=SC2029 # upload_dir is meant to expand locally.
+          ssh "${ssh_options[@]}" "$DEPLOY_TARGET" "cat > '$upload_dir/release.tar.gz'" < release.tar.gz
+          ssh "${ssh_options[@]}" "$DEPLOY_TARGET" bash -s -- "$upload_dir" "$release_name" \
+            < .github/scripts/deploy_pm2.sh
