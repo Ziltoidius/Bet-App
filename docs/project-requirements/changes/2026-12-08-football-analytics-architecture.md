@@ -723,3 +723,41 @@ fixtures reached FT with corner and yellow-card counts for both sides.
 The December 11 Championship run recorded a URLError on attempt 11 and
 ended in first half. Updated the progress tracker to preserve that gap.
 No provider calls, production queries or application changes were made.
+
+### Production restore and December 12 reconciliation
+
+Restored the verified production snapshot into a separate local
+PostgreSQL container and validated all 43 listed table counts.
+The [P0 evidence review](../../main-architecture/P0/p0_december_12_production_reconciliation.md)
+records 138 saved observations and eight matched goals for the two
+December 12 fixtures, plus market timing limitations. The prior local
+capture gap still applies to the old development database. The snapshot
+directory is excluded from Git. No live services or workbooks changed.
+
+### P1 offline observation normalization
+
+Implemented the owner-requested [fixture-detail normalization slice](../../main-architecture/P1/p1_observation_normalization.md).
+The pure adapter and offline CLI preserve timestamps, source hashes,
+minute precision, team metrics, missing values and failed attempts.
+Ruff and real-capture replay checks passed for 241 normalized
+observations and one network gap. The same inputs produced identical
+output in repeat runs. The change leaves live integration and broader
+gate approval pending.
+
+### P1 deterministic replay and rolling windows
+
+Implemented the [offline replay and rolling windows](../../main-architecture/P1/p1_deterministic_replay.md)
+over normalized inputs. The trace orders captures deterministically and
+preserves gaps and late observations. The 5/10/15/30 minute windows use
+actual same-half integer-minute anchors and mark metric corrections and
+missing endpoints. Verified 241 observations and one gap across two
+captures, stable output under reordered inputs, and synthetic boundary
+cases. No live integration was added.
+
+### P1 synthetic scenario test draft
+
+Added the [shared-scenario acceptance draft](../../main-architecture/P1/p1_synthetic_scenario_test.md)
+for TRAILING_FAVORITE, shared goal/corner consumption, missing evidence,
+duplicates, late observations, corrections and frozen-context purity.
+The draft builds on the current offline normalization and replay.
+Scenario evaluation and test execution remain to be implemented.

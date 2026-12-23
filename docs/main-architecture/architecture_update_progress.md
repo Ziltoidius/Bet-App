@@ -15,7 +15,7 @@ holds the detailed evidence and decisions.
 | --- | --- | --- |
 | P0 · Audit and feasibility | In progress | G0 open. Batch shape, pilot quota and local infrastructure have evidence. Freshness, market availability and deployment validation remain open. |
 | P0.5 · Prospective capture | In progress | G0.5 entry approved for the scoped captures. First pilot verified. Full-match validation and continuation checks remain open. |
-| P1 · Shared contracts and league policy | Draft completed. Implementation on hold. | G1 pending. Owner deferred implementation while G0 evidence is collected. |
+| P1 · Shared contracts and league policy | Offline fixture-detail normalization, replay and rolling windows completed. | G1 pending. The owner requested this offline slice while G0 evidence is collected. |
 | P2 · Baselines and benchmarks | Not started | G2 pending. The G0 replay acceptance draft is a planning input. |
 | P3 · Goal shadow pilot | Not started | G3 pending. |
 | P4 · Legacy alert parity | Not started | G4 pending. The comparator audit below is a planning input. |
@@ -37,7 +37,7 @@ See the [v2.3 remaining checks](P0/p0_v2_3_remaining_checks.md) for the reposito
 | Verify documented batch size and live two-fixture response shape | **Completed** | Documented maximum of 20 IDs. Ten paired observations verified for a two-ID batch. [Batch result](../project-requirements/changes/2026-12-08-football-analytics-architecture.md#live-batch-diagnostic-result) |
 | Measure peak legacy traffic, fallbacks and remaining overlap budget | Open | First overlap checkpoint shows a 513-request drop in shared daily headroom over 27 minutes. Peak usage and endpoint attribution still need a representative busy window. [Checkpoint](../project-requirements/changes/2026-12-08-football-analytics-architecture.md#p0-remaining-evidence-and-first-matchday-checkpoint) |
 | Measure batch freshness against standalone feeds | Open | Both clocks advanced and reported counters agreed, but corners and cards did not change during the comparison. Find a paired window with observed changes and compare with the request offset. |
-| Measure provider delay against independent observations | Open | Timestamp visible goals, corners and cards on 3–5 matches, with reference delay and polling uncertainty. Four manual fixtures logged, with saved API samples verified for two. Both December 12 fixtures lack local samples, so check the deployed database for historical observations. [December 12 audit](../project-requirements/changes/2026-12-08-football-analytics-architecture.md#december-12-manual-logs-and-local-database-audit) [Event log guide](P0/p0_manual_observation_guide.md#2-independent-events) |
+| Measure provider delay against independent observations | Open | Timestamp visible goals, corners and cards on 3–5 matches, with reference delay and polling uncertainty. Four manual fixtures have saved score comparisons. The isolated production restore recovered both December 12 fixtures. Absolute on-field timing remains uncertain. [Production reconciliation](P0/p0_december_12_production_reconciliation.md) [December 12 audit](../project-requirements/changes/2026-12-08-football-analytics-architecture.md#december-12-manual-logs-and-local-database-audit) [Event log guide](P0/p0_manual_observation_guide.md#2-independent-events) |
 | Build a league/season coverage matrix and check timing | In progress | Legacy and partial live observations are documented. Analyze full-match captures for missingness, counter changes and corrections, stoppage and clock/score/stat synchronization. |
 | Review published market settlement rules | **Completed** | Caliente card counts and booking points differ from the yellow-only forecast target. [Market findings](../project-requirements/changes/2026-12-08-football-analytics-architecture.md#g0-batch-market-and-deployment-feasibility) |
 | Observe actual market availability and feasibility | Open | Log permitted live market observations with exact line, scope, period, price and open/suspended state. Confirm authorized storage and applicable rights before using odds. Economic feasibility and usable alert lead time remain open. [Market log guide](P0/p0_manual_observation_guide.md#3-market-observations) |
@@ -70,7 +70,10 @@ See the [v2.3 remaining checks](P0/p0_v2_3_remaining_checks.md) for the reposito
 - [x] Map [demo contracts](P1/p1_offline_demo_contracts.md) to the existing fixture, statistics and policy inputs.
 - [x] Document the synthetic snapshot example, first five-minute window and acceptance cases.
 - [ ] Review contracts and record G0 disposition.
-- [ ] Implement and verify the first local replay path after authorization.
+- [x] Implement and verify the offline fixture-detail normalization slice. [Verification](P1/p1_observation_normalization.md)
+- [x] Implement and verify [deterministic replay and same-period rolling windows](P1/p1_deterministic_replay.md).
+- [x] Draft [synthetic shared-scenario acceptance cases](P1/p1_synthetic_scenario_test.md).
+- [ ] Add legacy normalization and shared scenario evaluation after scope review.
 - [ ] Review policy persistence, Django admin, additive migration and rollback before integrating with any live path.
 
 ## Updating this tracker

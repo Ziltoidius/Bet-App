@@ -279,3 +279,8 @@ bet_app/media/
 .envs/.local/*
 !.envs/.local/.django.example
 !.envs/.local/.postgres.example
+
+# Local production database snapshots
+/bet_app_db_snapshot_*/
+
+/db_dumps/
