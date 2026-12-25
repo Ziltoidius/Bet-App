@@ -1,0 +1,103 @@
+{% extends "admin/base_site.html" %}
+
+{% block breadcrumbs %}
+  <div class="breadcrumbs">
+    <a href="{% url 'admin:index' %}">Home</a> ›
+    <a href="{% url 'admin:matches_livematchsample_changelist' %}">Live match samples</a> › Weekly comparison
+  </div>
+{% endblock breadcrumbs %}
+{% block content %}
+  {% if weeks %}
+    <form method="get">
+      <label for="week">Week starting in Mexico City</label>
+      <select name="week" id="week">
+        {% for value in weeks %}
+          <option value="{{ value }}"{% if value == week %} selected{% endif %}>{{ value }}</option>
+        {% endfor %}
+      </select>
+      <input type="submit" value="Refresh comparison" />
+    </form>
+    <h2>{{ covered }} of {{ total }} fixtures with samples</h2>
+    {% if latest %}<p>Latest capture {{ latest|date:"Y-m-d H:i T" }}</p>{% endif %}
+    <p>
+      Research replay uses the higher pre-match goal estimate as favorite. Each new rule fires once per fixture. Legacy alerts are grouped by sample and market.
+    </p>
+    <p>
+      Both engines use the same ten-minute check here. A hit means the favorite earned a corner or the opponent received a yellow. Legacy full-match targets are shown separately. Missing endpoints stay ungraded.
+    </p>
+    <div class="module">
+      <table>
+        <caption>Observed outcomes</caption>
+        <thead>
+          <tr>
+            <th>Engine and market</th>
+            <th>Fixtures</th>
+            <th>Triggers</th>
+            <th>Hits</th>
+            <th>Misses</th>
+            <th>Ungraded</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in summary %}
+            <tr>
+              <th>{{ item.label }}</th>
+              <td>{{ item.fixtures }}</td>
+              <td>{{ item.events }}</td>
+              <td>{{ item.hit }}</td>
+              <td>{{ item.miss }}</td>
+              <td>{{ item.unknown }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if reasons %}
+      <details>
+        <summary>Why observations did not trigger</summary>
+        <ul>
+          {% for reason,count in reasons %}<li>{{ reason }} · {{ count }}</li>{% endfor %}
+        </ul>
+      </details>
+    {% endif %}
+    <div class="module">
+      <table>
+        <caption>Alert history</caption>
+        <thead>
+          <tr>
+            <th>Fixture</th>
+            <th>Sample</th>
+            <th>Minute</th>
+            <th>Research strategy</th>
+            <th>Legacy target</th>
+            <th>Team checked</th>
+            <th>Next 10 minutes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>
+              <th>{{ row.match }} · {{ row.match.remote_id }}</th>
+              <td>
+                <a href="{% url 'admin:matches_livematchsample_change' row.sample %}">{{ row.sample }}</a>
+              </td>
+              <td>{{ row.minute|default_if_none:"—" }}</td>
+              <td>{{ row.strategy|default:"—" }}</td>
+              <td>{{ row.legacy|join:", "|default:"—" }}</td>
+              <td>{{ row.side|default:"—" }}</td>
+              <td>{{ row.outcome }}</td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="7">No triggers in the available samples for this week.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p>
+      No frozen weeks available. Run <code>python manage.py freeze_alert_week</code> before kickoff.
+    </p>
+  {% endif %}
+{% endblock content %}

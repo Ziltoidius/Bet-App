@@ -761,3 +761,427 @@ for TRAILING_FAVORITE, shared goal/corner consumption, missing evidence,
 duplicates, late observations, corrections and frozen-context purity.
 The draft builds on the current offline normalization and replay.
 Scenario evaluation and test execution remain to be implemented.
+
+### December 23 snapshot for local admin
+
+Restored `db_dumps/bet_app-20261223T041947Z.dump` into the separate
+database `bet_app_snapshot_20261223` on local PostgreSQL using
+`pg_restore --no-owner --no-acl --exit-on-error --single-transaction`.
+The restore contained 1,133 matches and 30,695 live samples. Disabled
+eight periodic tasks in the restored copy. Updated the ignored local
+PostgreSQL environment file's database name. Started only PostgreSQL
+and Django, with no background workers. Django reported no pending
+migrations and the admin login route returned HTTP 200.
+
+Rollback uses the original `POSTGRES_DB=bet_app` value in
+`.envs/.local/.postgres` and recreates the Django container with
+`docker compose -f docker-compose.local.yml up -d --no-deps django`.
+The original database remains available. Use the restored database
+for fixture identification and the remaining P0 observation review.
+
+### P0 closeout for offline P1
+
+The owner requested P0 completion after collecting four manual market
+logs. The [closeout](../../main-architecture/P0/p0_v2_3_closure.md)
+reconciles 102 market observations across four fixtures, including
+40 December 17 wall-clock checks with prior API samples within
+120 seconds. The [capability matrix](../../main-architecture/P0/p0_v2_3_capability_matrix.md)
+reconciles all 30,695 sample rows by league, season, phase, statistic
+and observed corner quote scope. Recorded conditional GO for offline
+P1 contracts, with remaining live feasibility and P0.5 checks tracked
+explicitly. No provider calls or production writes were made.
+
+### Shared strategy catalogue review
+
+Reviewed the [catalogue integration proposal](../../main-architecture/P1/p1_shared_strategy_catalogue_review.md)
+against v2.3 and the existing offline contracts. Added explicit favorite
+states, source cutoff, stale-score and nested immutability checks to the
+S01 synthetic draft. Identified missing fouls and blocked-shot mappings
+and additional segment requirements for later scenarios. No application
+changes were made.
+
+### P1 scenario and legacy preparation
+
+Implemented explicit favorite evidence states, immutable as-of context,
+shared TRAILING_FAVORITE and two synthetic consumers. Added fouls and
+blocked shots to normalization/replay and a legacy adapter. Eighteen
+focused tests passed. The four manually observed fixtures in the
+restored snapshot provided 274 replayable observations and 148
+same-half ten-minute windows. Documented the catalogue research
+threshold counts and existing strategy parity boundaries in the
+[P1 preparation record](../../main-architecture/P1/p1_shared_scenario_and_legacy_preparation.md).
+G1 review remains pending.
+
+### G1 review
+
+The full matches suite passed all 55 tests against a dedicated local
+PostgreSQL test database. The initial SQLite run had two errors from
+unsupported advisory-lock functions. Further synthetic checks passed
+for deterministic replay, all four window lengths, and fixed-context
+purity. The [G1 review](../../main-architecture/P1/p1_g1_review.md)
+records HOLD because a first-half 47-minute observation with absent
+extra can anchor a regulation rolling window. No such rows were found
+in the restored snapshot. The next action is a narrow clock-boundary
+correction and regression proof. No product code changed in review.
+
+### G1 period-clock correction
+
+Bounded regulation window eligibility by absolute half minutes.
+Out-of-range observations retain their raw clock and an explicit
+replay status without advancing accepted history. Known stoppage,
+extra time and shootouts remain visible with ineligible windows.
+Added 19 regression cases. The focused run passed 29 tests and the
+full matches suite passed 74 with PostgreSQL migrations enabled.
+Ruff and diff checks passed. The
+[G1 technical review](../../main-architecture/P1/p1_g1_review.md#clock-correction-and-gate-rerun)
+records PASS for offline P1.
+
+### P2 initial baseline and benchmark slots
+
+Started offline P2 after the documented G1 clock correction. Added the
+versioned historical expectation fit, Model A Poisson full-time
+half-point predictions, explicit regulation settlement and deterministic
+benchmark slots. The [P2 record](../../main-architecture/P2/p2_goal_baseline_a_and_benchmark_slots.md)
+describes conservative minute-resolution slot tolerance, prototype
+history shrinkage and the first four-fixture read-only research run.
+Of 64 slots, 63 bound and 31 yielded settled Model A predictions.
+Model B and paired benchmark evaluation remain pending for G2.
+
+Verification passed for the offline command, 46 focused tests and
+the complete 91-test PostgreSQL matches suite. Ruff checks passed.
+
+## December 22 admin demo and Telegram pause
+
+Feature continuation on `feature/football-analytics-architecture`, complete.
+Staff with live sample access should be able to inspect the shared S01
+demo and replay saved observations with visible reasons and simulated
+alerts. Plan the first corner and yellow-card strategies. Disable local Telegram
+delivery including queued work while preserving match capture and audit
+history. Verify dashboard access, replay, local outbound suppression and local
+schedule state. The owner confirmed production delivery must continue.
+
+### Implementation and verification
+
+[Live sample admin](../../../bet_app/apps/matches/admin.py) links to
+`matches/livematchsample/demo/` under the configured admin prefix.
+Staff need sample view or change permission. The [dashboard](../../../bet_app/apps/matches/demo_dashboard.py)
+reconstructs the timeline on request from stored samples or the synthetic
+54′–60′ sequence. Saved fixtures default to unknown favorite. A manual
+choice simulates pre-kickoff evidence. Match identity and kickoff fill
+missing fixture metadata. Each accepted observation feeds both versioned
+demo consumers. No migration, stored run, network call or dispatch is required.
+See the [first corner and yellow-card plan](../../main-architecture/P1/corner_and_yellow_card_catalogue.md)
+for post-G2 research.
+
+Local settings disable Telegram delivery and market enqueue. The shared
+default preserves production behavior. Restart local processes to load
+changes. Local Compose had only PostgreSQL running. Both local delivery
+schedules were already disabled (IDs 37 and 39). No schedule edits or
+deployment occurred. Roll back by reverting the dashboard and local
+guard changes and restarting local processes. Schedule enablement is separate.
+
+- Django check passed. The matches suite passed 94 tests on isolated
+  PostgreSQL, including permissions, saved and synthetic replay, queued
+  delivery suppression and direct message/photo checks.
+- Read-only local SQL counted 90 samples for fixture 1557519. A temporary
+  local Django container verified delivery disabled and rendered HTTP 200
+  with 90 rows assuming home favorite. 41 trailing, 42 other score states,
+  seven ineligible periods and zero malformed samples.
+- Ruff check and format, djLint and git diff whitespace checks passed.
+  Next step is G2 review before implementing the planned experiments.
+
+## December 23 weekly comparison
+
+Feature continuation on `feature/football-analytics-architecture`, in progress.
+The owner requested early research collection for an end-of-week comparison
+of corner and yellow-card signals against legacy alerts in Django admin only.
+Freeze pre-match inputs, show alerts and missing coverage with outcome
+diagnostics, and isolate this experiment from delivery and live promotion.
+Verify replay, permission checks, and the local cohort before handoff.
+
+## December 23 local goal alert pilot
+
+Feature continuation on `feature/football-analytics-architecture`, setup verified. Live outcomes pending.
+The owner requested local goal triggers and a separate read-only admin
+module for a first-day efficacy review. Capture all live competitions
+locally because the existing monitored leagues have no December 23–24
+fixtures. Use independent, versioned goal hypotheses with frozen evidence,
+show graded and unresolved outcomes, and exclude Telegram. Verify the
+schedule, replay boundaries, persistence, admin and database records.
+
+### Local runtime and scope
+
+The weekly comparison window was extended to start December 23. The
+existing local corner and card monitors cover configured competitions
+through Sunday. The weekly view includes additional captured fixtures and
+skips favorite-dependent signals when frozen evidence is absent.
+
+A date query returned 120 fixtures for December 23 and 63 for December 24
+in Mexico City. Neither day had a fixture in the configured competitions.
+The separate [goal monitor](../../../bet_app/apps/matches/goal_alerts.py)
+therefore requests all live fixture IDs every minute and batches up to 20
+details per request. This uses additional provider quota. Local settings
+enable the task. The database schedule `Local goal pilot 2026-12-23`
+stops new capture at December 28 00:00 Mexico City and expires at 06:02
+after pending results can settle. A PostgreSQL advisory lock prevents
+overlapping runs. Disable that schedule to pause. Keep local Docker,
+Redis, PostgreSQL, Celery beat and worker running for collection.
+
+[Migration 0015](../../../bet_app/apps/matches/migrations/0015_local_goal_alerts.py)
+adds GoalSample and GoalAlert. Each normalized regulation observation
+records its availability, teams, score, competition and counters. Exact
+same-half deltas feed the two roadmap rules. GOAL_OVER_01 v1.0 uses
+three shots on target because the source does not establish xG freshness.
+GOAL_OVER_03 v1.1 uses bilateral shot volume. The first match per rule
+and fixture fixes the sample, evidence and current total plus 0.5. A
+1-0 score freezes over 1.5. A regulation 1-1 hits and 1-0 misses.
+Score reversals, incompatible teams, abandoned games and unresolved
+six-hour timeouts remain ungraded. Local alerts have no delivery path.
+For rollback disable the task first, preserve the tables for review,
+and revert the local application changes. No production rollout.
+
+### Verification and handoff
+
+The matches suite passed 99 tests on temporary PostgreSQL. An integration
+test ran the collector with controlled provider responses, loaded both
+read-only admin records as staff and compared fixture 701, sample FK and
+line 1.5 by direct SQL. It verified deduplication, pending settlement,
+a hit, a miss, a score reversal and missing red-card evidence. Local Django
+applied 0015. Both list routes returned HTTP 200. The worker completed
+the scheduled 00:21 Mexico City poll with zero live fixtures and no errors.
+Django check, Ruff and template lint passed.
+
+Review [architecture progress](../../main-architecture/architecture_update_progress.md)
+on December 24. No real-world performance conclusion is available yet.
+
+## December 23 Model B and paired benchmark
+
+Feature continuation on `feature/football-analytics-architecture`, implementation and offline benchmark complete.
+Implement Model B and compare against the existing linear Model A offline.
+Freeze the research design before scoring. Include all archived live-sample
+fixtures through December 22 UTC. Use the same pre-match fit, exact bound
+observation and FT match total over current goals + 0.5 for each pair.
+Estimate scoring share from earlier FT fixtures across competitions with
+the same half and displayed minute, one observation per fixture. Require
+20 fixtures and 20 goals. Use score gap (level, one, two or more) and any
+red card as context when at least 20 similar fixtures exist. Estimate the
+relative remaining goal rate with 30 pooled fixture equivalents for
+shrinkage. Unknown context uses the pooled timing curve. Compare Brier,
+log loss, reliability bins and paired fixture bootstrap intervals. Export
+every slot and reason. Keep future holdout and live alerts independent.
+
+### Implementation and verification
+
+The [P2 comparison report](../../main-architecture/P2/p2_model_b_comparison.md)
+records the model, example, data cut, command, evidence and limitations.
+The read-only Django command reuses the pre-match fit, accepted replay
+trace, slot selection and Model A settlement. The first run included 13
+observations with later score reversals. The final run excludes these from
+grading, retaining all records. Every A and B prediction reproduced across
+runs. Verified 8,960 unique fixture/slot keys, identical paired observation,
+line, market, period, scope and availability, with latest training evidence
+before kickoff. The original Model A examples reproduced Brier 0.0744
+and 0.0675. All 101 matches tests passed on isolated PostgreSQL. Ruff
+check, formatting and diff checks passed.
+
+The benchmark writes only a new local JSON Lines file. It requires no
+migration, live credentials, scheduled work or alert policy change.
+Model B reduced Brier by 0.00422 and log loss by 0.01101 on 4,546
+pairs. Fixture-clustered intervals include zero. G2 owner review is
+pending. Freeze future validation criteria before promoting any model.
+
+## December 23 G2 approval and P3 shadow pilot
+
+The owner approved G2 in chat on December 23, 2026. P2 is complete.
+A remains the reference. B is the challenger. Freeze the next 400 distinct
+monitored fixtures kicking off from 2026-12-23 12:45 UTC, ordered by kickoff
+then provider fixture ID. Use the P2 archived LiveMatchSample contract and
+retain misses and exclusions. Require lower paired Brier, natural log loss
+and ten-bin calibration error for B before considering promotion. Report
+coverage and paired fixture intervals. No automatic promotion. Reserve a
+separate unseen holdout for P6. Rollback retains A and the archived evidence.
+
+P3 feature continuation on `feature/football-analytics-architecture`.
+Start with two existing local goal strategies. Require durable versioned
+shadow decisions, deduplicated market opportunities, expiry and retirement,
+read-only admin inspection, retry safety and zero notification ownership.
+Verify locally before marking the implementation slice complete.
+
+### P3 local implementation and verification
+
+The first [P3 shadow slice](../../main-architecture/P3/goal_shadow.md)
+is active. Local migration 0016 added GoalPolicyRevision, GoalDecision
+and GoalOpportunity. The existing goal monitor shares its rule evaluations
+with this policy. No new worker, polling cadence or notification owner.
+The pilot uses a one-shot-on-target shortfall and 180-second lifetime.
+The benchmark command now supports the frozen `--g2-validation` cohort.
+
+Activated revision 1 at 12:44:45 UTC. Local Django admin lists returned
+HTTP 200. At 12:46:24 UTC all 34 new samples had a decision. All skipped.
+Read-only PostgreSQL verified the active revision and decision records.
+Local staff views for revision 1 and decision 34 returned HTTP 200.
+No qualifying live opportunity existed at that check. The PostgreSQL
+integration test ran the collector path for fixture 701, inspected all
+three staff detail pages, and compared revision, digest, sample, anchor,
+action, state and relationships by direct SQL. The matches suite passed
+108 tests including concurrent duplicate decisions, expiry, retirement,
+score changes and grouping. The local synthetic burst and rollback steps
+are recorded in the P3 document. G3 remains open for representative load,
+outcome analysis and simulated delivery lifecycle validation.
+
+### December 23 P3 evaluation and P4 offline parity
+
+Continue on `feature/football-analytics-architecture`. Require read-only
+reports for all shadow episodes, paired reactive timing and settlement,
+and deterministic replay of saved corner and yellow-card forecast gates
+with legacy deduplication. Surface missing evidence and disagreements.
+Keep G3/G4 open and preserve notification ownership.
+
+[Offline report instructions](../../main-architecture/P3/goal_shadow.md#offline-reports)
+cover pairing and limitations. Local PostgreSQL returned three episodes,
+one paired market and one expired candidate about 240 seconds before the
+reactive capture. No candidate confirmed. Saved forecast replay matched
+120 V1 corner, 231 V3 corner and 76 yellow alert keys with zero differences.
+Ruff passed. Docker pytest passed all 12 tests in test_alert_parity,
+test_goal_opportunities and test_goal_alerts after SQLite lacked the
+PostgreSQL advisory lock. No routes, permissions, schema, settings or job
+changes. Stop invoking the commands to roll back. Continue collecting
+candidate outcomes and verify full as-of reconstruction and dispatch
+isolation before closing the gates.
+
+### December 23 continuous local capture and G3 reliability
+
+On `feature/football-analytics-architecture`, remove December 28 capture
+and task expiry from local goal monitoring only. Verify Beat persistence
+and capture beyond cutoff. Exercise simulated claims, retry, crash,
+expiry and retirement without outbound access. Benchmark concurrent
+synthetic samples through durable commits on isolated PostgreSQL.
+
+Local Beat entry `Local goal pilot 2026-12-23` now has empty kwargs and
+no expiry. Verified enabled every minute and last_run_at advanced from
+15:19 to 15:22 UTC. The existing task already defaults to continuous
+capture. A mocked January 1 run verified post-cutoff collection. This
+supersedes the original December 28 stop. For rollback before that date,
+restore capture_until 2026-12-28T00:00:00-06:00 and expires 2026-12-28
+12:02 UTC. Disable the entry to stop both capture and settlement.
+
+[Benchmark and simulator](../../main-architecture/P3/goal_shadow.md#durable-benchmark-and-simulated-outbox)
+passed 20 focused PostgreSQL tests after qualifying the queue state in
+the simulated dispatch query. Ruff passed. No production schedule, schema,
+permissions, API or delivery changes. G3 remains open for representative
+volume and candidate outcome review.
+
+### December 23 roadmap review preparation and P4 plan
+
+Continue on `feature/football-analytics-architecture`. Preserve the audit
+proposal with separate Codex and Claude assessments, a common baseline,
+traceability and reconciliation process. Plan P4 around verified coverage,
+missing evidence, reproducible tests and explicit G4 exit criteria.
+Documentation only. No phase promotion.
+
+The owner will run Claude later. Begin P4 execution now with a read-only
+fixture ledger in check_alert_parity. Include every sampled fixture,
+common forecast coverage, missing inputs and fixtures with no alert on
+either path. Preserve the original alert-key results and test repeatability.
+
+[Review brief](../../main-architecture/roadmap-review/README.md) and
+[Claude instructions](../../main-architecture/roadmap-review/claude.md)
+are ready. [P4 coverage](../../main-architecture/P4/README.md) adds a
+coverage object to the existing JSON. Two SQLite parity tests passed with
+migrations disabled. Ruff and file links passed. Two read-only PostgreSQL
+reports on one snapshot were identical across 560 fixtures, including 59
+with both inputs. All 427 alert keys matched. No configuration, schema,
+route, permissions or live job changes. Freeze the cohort next. G4 open.
+
+### December 23 P4 frozen cohort and eligibility
+
+Continue on `feature/football-analytics-architecture`. Freeze source rows,
+identities, version evidence and recorded alerts on a consistent snapshot.
+Replay offline with a stable digest. Preserve absent data separately from
+observable exclusions and evaluate reproducible forecast components without
+using current results. Verify repeatability, no overwrite and edge cases.
+
+[Snapshot, commands and evidence](../../main-architecture/P4/README.md#frozen-comparison--december-23)
+cover 560 fixtures with 59 shared. Two offline runs agreed. Linux and
+macOS retained the same 48 differences on fixture 1654478 after bounding
+corner rounding by 1e-14 and requiring unchanged gates. Investigate historical
+side assignments next. All 51 weekly roster entries were future kickoffs.
+Seven focused tests in test_parity_replay and test_alert_parity passed on
+PostgreSQL and SQLite. Ruff passed. No schema, route, schedule, permission
+or delivery changes. Stop invoking replay_p4 to roll back. Preserve the
+ignored archive for audit. G4 remains open.
+
+### December 23 P4 team identity discrepancy
+
+Continue on `feature/football-analytics-architecture`. Trace fixture 1654478
+through archived provider IDs, prediction inputs and team counters. Preserve
+history. Pin new prediction team IDs and prevent mismatched provider or
+prediction sides from producing corner forecasts and alerts while retaining
+raw evidence. Verify matching, reversed, missing and changed assignments,
+plus reproducibility of the original frozen replay.
+
+[Investigation and prospective guard](../../main-architecture/P4/README.md#identity-investigation--december-23)
+document 81 consistent provider snapshots but 39 forecasts per side using
+opponent history. The exact historical reassignment is unproven. Prediction
+writers now pin IDs. Capture checks provider and locked match sides, logs
+blocked versions and preserves evidence. Delivery skips changed sides.
+No migration, routes, permissions, cadence or historical rewrites.
+
+Deploy prediction and collector workers together before the next prediction
+cycle. Existing unpinned predictions cannot generate new corner alerts.
+Do not backfill team IDs from mutable match links. Roll back the worker
+code together if necessary and retain JSON evidence. No production rollout
+performed. Check a fresh prediction, capture and dispatch eligibility next.
+
+PostgreSQL matches suite passed 129 tests, one opt-in benchmark skipped,
+with TELEGRAM_GROUP_CHAT_ID, TELEGRAM_CORNERS_TOPIC_ID and
+TELEGRAM_YELLOW_CARDS_TOPIC_ID unset for pytest. The initial run inherited
+local destinations and failed eight routing tests. Ten focused SQLite
+checks, Ruff and diff checks passed. Frozen replay retained the original
+digest and 48 opposite-counter differences. G4 remains open.
+
+### December 23 local simulator demo
+
+On `feature/football-analytics-architecture`, add a standalone React frontend
+and local simulation runner for synthetic, historical and edited historical
+matches. Require deterministic strategy traces, playback, evidence and
+reversible edits. Keep sample exports local and separate from the live
+database. No production route, admin integration, delivery or scheduling.
+
+[React simulator and runbook](../../../frontend/README.md) and
+[local runner](../../../simulator/server.py) implement the three demo modes.
+Loopback only, isolated SQLite rollback, no production routes, migrations,
+schedules, real polling or delivery. Docker ignores the demo build inputs
+and data file. Stop the standalone process for rollback. Synthetic data,
+favorite assumptions, card fallback and unchanged quote inputs limit
+interpretation. The demo does not close G3 or G4.
+
+The read-only local export contained 560 fixtures. A full engine sweep
+processed 30,695 captures with zero failures and empty sample and opportunity
+tables afterward. Three simulator checks, Ruff and the frontend build passed.
+Browser verification covered a 64′ goal invalidation and undo, historical
+selection, modified score, ID lookup and blocked corners on fixture 1654478.
+
+### December 23 authenticated local simulator API
+
+Continue on `feature/football-analytics-architecture`. Move catalog and
+simulation requests behind local Django Ninja with JWT, explicit frontend
+CORS and CSRF checks. Require active staff, logout and expiration. Retain
+the isolated engine, remove the unauthenticated standalone API, and verify
+React integration and denial cases without production route changes.
+
+[React setup and routes](../../../frontend/README.md#local-rest-api) and
+[Ninja API](../../../simulator/api.py) use the existing Django Ninja,
+python-jose and django-cors-headers packages. Local settings select
+simulator.urls and permit credentialed CORS from the loopback React origin
+on the simulator prefix. The local CSRF trusted-origin list also includes
+that origin. Active Django staff can sign in by username. Dedicated one-hour
+HttpOnly JWTs use a process-local key and revocable session cache. A server
+restart clears sessions. Each run uses an isolated subprocess. The frontend
+server no longer accepts API requests. No migration, job or production change.
+
+Docker manage.py check and 19 simulator and user API tests passed. Verified
+the browser sign-in form, allowed origin, anonymous 401 and old endpoint
+404. Authenticated replay and logout used disposable test users. No personal
+account login performed. Stop the frontend and revert local URL configuration
+to disable this integration. Keep the old anonymous API disabled.

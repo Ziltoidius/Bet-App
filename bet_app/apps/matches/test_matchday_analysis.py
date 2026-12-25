@@ -70,6 +70,10 @@ def test_matchday_keeps_prediction_and_records_actuals(monkeypatch, admin_client
     )
     assert prediction.home_expected_corners == Decimal("0.00")
     assert prediction.away_expected_corners == Decimal("7.00")
+    assert prediction.baseline_evidence["team_ids"] == {
+        "home": home.remote_id,
+        "away": away.remote_id,
+    }
     assert prediction.home_corners is None
     assert already_live.analysis_snapshots.get().home_expected_corners is None
 

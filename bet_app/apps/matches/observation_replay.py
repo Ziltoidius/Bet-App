@@ -8,7 +8,8 @@ from .observation_normalization import SIDES
 from .observation_normalization import nonnegative_int
 
 WINDOW_MINUTES = (5, 10, 15, 30)
-HALVES = {"FIRST_HALF", "SECOND_HALF"}
+HALF_MINUTE_BOUNDS = {"FIRST_HALF": (0, 45), "SECOND_HALF": (45, 90)}
+HALVES = set(HALF_MINUTE_BOUNDS)
 PERIOD_ORDER = {
     "SCHEDULED": 0,
     "FIRST_HALF": 1,
@@ -42,7 +43,7 @@ def match_clock_order(row):
 
 
 def metric_value(row, side, metric):
-    value = row["teams"][side][metric]
+    value = row["teams"][side].get(metric)
     return Decimal(value) if metric == "xg" and value is not None else value
 
 
@@ -69,8 +70,22 @@ def metric_delta(observations, side, metric):
     return {"status": "AVAILABLE", "delta": str(delta) if metric == "xg" else delta}
 
 
+def outside_half_bounds(row):
+    bounds = HALF_MINUTE_BOUNDS.get(row["period"])
+    elapsed = nonnegative_int(row["raw_clock"]["elapsed"])
+    return (
+        bounds is not None
+        and elapsed is not None
+        and not bounds[0] <= elapsed <= bounds[1]
+    )
+
+
 def regulation_minute(row):
-    if row["period"] not in HALVES or row["clock_precision"] != "minute":
+    if (
+        row["period"] not in HALVES
+        or row["clock_precision"] != "minute"
+        or outside_half_bounds(row)
+    ):
         return None
     clock = row["raw_clock"]
     if clock["extra"] is not None and nonnegative_int(clock["extra"]) != 0:
@@ -146,6 +161,13 @@ def replay_observations(rows):
 
         key = row["fixture_key"]
         history = histories.setdefault((key["provider"], key["fixture_id"]), [])
+        if outside_half_bounds(row):
+            yield {
+                "status": "INELIGIBLE_MATCH_CLOCK",
+                "observation": row,
+                "windows": rolling_windows(history, row),
+            }
+            continue
         if history and match_clock_order(row) < match_clock_order(history[-1]):
             yield {"status": "LATE_MATCH_CLOCK", "observation": row, "windows": []}
             continue

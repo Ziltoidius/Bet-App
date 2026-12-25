@@ -68,3 +68,13 @@ INSTALLED_APPS += ["django_extensions"]
 CELERY_TASK_EAGER_PROPAGATES = True
 # Your stuff...
 # ------------------------------------------------------------------------------
+
+TELEGRAM_ALERTS_ENABLED = False
+LOCAL_GOAL_MONITOR = True
+
+# Local React simulator. Keep the credentialed origin limited to its own API.
+ROOT_URLCONF = "simulator.urls"
+CORS_ALLOWED_ORIGINS = ["http://127.0.0.1:5173"]
+CORS_ALLOW_CREDENTIALS = True
+CORS_URLS_REGEX = r"^/api/simulator/"
+CSRF_TRUSTED_ORIGINS = [*CSRF_TRUSTED_ORIGINS, *CORS_ALLOWED_ORIGINS]  # noqa: F405

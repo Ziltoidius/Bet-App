@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from bet_app.apps.core_data.models import Competition
 
+from .corner_identity import match_teams
 from .fixture_refresh import SCHEDULE_TIMEZONE
 from .models import Match
 from .models import MatchAnalysisSnapshot
@@ -28,11 +29,15 @@ def record_matchday_analysis(collection_started_at, *, predictions_only=False):
     date = timezone.localdate(collection_started_at, timezone=local_timezone)
     start = datetime.combine(date, time.min, tzinfo=local_timezone)
     end = start + timedelta(days=1)
-    matches = Match.objects.filter(
-        season__competition__in=Competition.objects.enabled_for_import(),
-        kickoff__gte=start,
-        kickoff__lt=end,
-    ).prefetch_related("statistics")
+    matches = (
+        Match.objects.filter(
+            season__competition__in=Competition.objects.enabled_for_import(),
+            kickoff__gte=start,
+            kickoff__lt=end,
+        )
+        .select_related("home_team", "away_team")
+        .prefetch_related("statistics")
+    )
     if predictions_only:
         predictions = MatchAnalysisSnapshot.objects.filter(match_id=OuterRef("pk"))
         complete = Exists(
@@ -75,6 +80,7 @@ def record_matchday_analysis(collection_started_at, *, predictions_only=False):
                     kind=MatchAnalysisSnapshot.Kind.PREDICTION,
                     defaults={
                         "match_status": match.status,
+                        "baseline_evidence": {"team_ids": match_teams(match)},
                         "home_expected_corners": round(home, 2)
                         if home is not None
                         else None,

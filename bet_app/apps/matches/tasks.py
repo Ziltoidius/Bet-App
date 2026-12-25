@@ -3,6 +3,7 @@ from datetime import date
 from datetime import datetime
 
 from celery import shared_task
+from django.conf import settings
 from django.core.management.base import CommandError
 from django.db import connection
 from django.utils import timezone
@@ -10,6 +11,7 @@ from django_celery_beat.models import PeriodicTask
 
 from .alert_results import daily_alert_report
 from .fixture_refresh import refresh_fixtures
+from .goal_alerts import collect_goal_alerts
 from .kickoff_alerts import create_kickoff_alerts
 from .live_match_monitor import monitor_live_corners
 from .matchday_analysis import record_matchday_analysis
@@ -74,6 +76,8 @@ def push_telegram_corner_alerts(since, version=CornerAlert.Version.V1):
 
 
 def enqueue_market_corner_alert(alert_id, expires):
+    if not settings.TELEGRAM_ALERTS_ENABLED:
+        return
     push_telegram_market_corner_alert.apply_async(
         args=(alert_id,), expires=expires, retry=False
     )
@@ -81,6 +85,8 @@ def enqueue_market_corner_alert(alert_id, expires):
 
 @shared_task
 def push_telegram_market_corner_alert(alert_id):
+    if not settings.TELEGRAM_ALERTS_ENABLED:
+        return {"status": "disabled"}
     schedule = PeriodicTask.objects.filter(
         name=CORNER_DELIVERY_SCHEDULE_NAME,
         task=push_telegram_corner_alerts.name,
@@ -116,3 +122,23 @@ def push_telegram_yellow_card_alerts(since):
 @shared_task
 def report_daily_telegram_alerts(day):
     return daily_alert_report(date.fromisoformat(day), refresh_statistics=True)
+
+
+GOAL_MONITOR_LOCK_ID = 0x424554474F41
+
+
+@shared_task(soft_time_limit=100, time_limit=115)
+def monitor_local_goals(capture_until=None):
+    if not getattr(settings, "LOCAL_GOAL_MONITOR", False):
+        return {"status": "disabled"}
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_try_advisory_lock(%s)", [GOAL_MONITOR_LOCK_ID])
+        if not cursor.fetchone()[0]:
+            return {"status": "already running"}
+        try:
+            capture = capture_until is None or timezone.now() < datetime.fromisoformat(
+                capture_until
+            )
+            return collect_goal_alerts(capture=capture)
+        finally:
+            cursor.execute("SELECT pg_advisory_unlock(%s)", [GOAL_MONITOR_LOCK_ID])

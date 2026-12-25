@@ -1,3 +1,4 @@
+import logging
 import os
 from datetime import timedelta
 from itertools import batched
@@ -14,12 +15,16 @@ from bet_app.apps.core_data.models import Competition
 
 from .corner_forecast import forecast_corners
 from .corner_forecast import qualifies_for_alert
+from .corner_identity import corner_identity
 from .corner_markets import MAX_QUOTE_AGE
 from .corner_markets import can_capture_corner_markets
 from .corner_markets import save_corner_market_snapshot
 from .models import CornerAlert
 from .models import LiveMatchSample
 from .models import Match
+from .models import MatchAnalysisSnapshot
+
+logger = logging.getLogger(__name__)
 
 MAX_PROVIDER_MINUTE = 32767
 FIXTURE_BATCH_SIZE = 20
@@ -185,22 +190,40 @@ def save_sample(
     minute = status.get("elapsed")
     if type(minute) is not int or not 0 <= minute <= MAX_PROVIDER_MINUTE:
         minute = None
-    forecasts = forecast_corners(match, status["short"], minute, team_statistics)
-    sample = LiveMatchSample.objects.create(
-        match=match,
-        elapsed_minute=minute,
-        rivalry_label=match.rivalry_label,
-        fixture=fixture,
-        team_statistics=team_statistics,
-        player_statistics=player_statistics,
-        forecasts=forecasts,
-        shadow_forecasts=forecast_corners(
+    # Imports may change the fixture between provider polling and storage.
+    match = (
+        Match.objects.select_for_update(of=("self",))
+        .select_related("home_team", "away_team")
+        .get(pk=match.pk)
+    )
+    identity = corner_identity(match, fixture)
+    if identity["blocked"]:
+        logger.warning(
+            "Fixture %s corner identity check: %s", match.remote_id, identity
+        )
+    kinds = MatchAnalysisSnapshot.Kind
+
+    def forecasts_for(kind):
+        if kind not in identity["predictions"] or kind in identity["blocked"]:
+            return {}
+        return forecast_corners(
             match,
             status["short"],
             minute,
             team_statistics,
-            shadow=True,
-        ),
+            shadow=kind == kinds.PREDICTION_V2,
+        )
+
+    forecasts = forecasts_for(kinds.PREDICTION)
+    sample = LiveMatchSample.objects.create(
+        match=match,
+        elapsed_minute=minute,
+        rivalry_label=match.rivalry_label,
+        fixture={**fixture, "_corner_identity": identity},
+        team_statistics=team_statistics,
+        player_statistics=player_statistics,
+        forecasts=forecasts,
+        shadow_forecasts=forecasts_for(kinds.PREDICTION_V2),
     )
     created_count = 0
     market_alert = None

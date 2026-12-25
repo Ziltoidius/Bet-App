@@ -67,6 +67,10 @@ def test_live_monitor_captures_inputs_and_alerts_once(monkeypatch, admin_client)
                         "id": match.remote_id,
                         "status": {"short": "2H", "elapsed": minute},
                     },
+                    "teams": {
+                        "home": {"id": home.remote_id},
+                        "away": {"id": away.remote_id},
+                    },
                     "league": {"round": "Regular Season - 15"},
                     "goals": {"home": 0, "away": 1},
                     "events": events,
@@ -138,6 +142,9 @@ def create_fixture_with_history(kickoff):
     match.analysis_snapshots.create(
         kind=MatchAnalysisSnapshot.Kind.PREDICTION,
         match_status=Match.Status.SCHEDULED,
+        baseline_evidence={
+            "team_ids": {"home": home.remote_id, "away": away.remote_id}
+        },
         home_expected_corners=6,
         away_expected_corners=6,
     )
@@ -287,6 +294,10 @@ def test_regulation_baseline_is_frozen_and_keeps_v2_in_shadow(monkeypatch, conti
         kind=MatchAnalysisSnapshot.Kind.PREDICTION_V2
     )
     expected_average = 3
+    assert prediction.baseline_evidence["team_ids"] == {
+        "home": match.home_team.remote_id,
+        "away": match.away_team.remote_id,
+    }
     assert prediction.home_expected_corners == expected_average
     assert prediction.baseline_evidence["home"]["fixture_ids"] == [
         101,
@@ -302,7 +313,13 @@ def test_regulation_baseline_is_frozen_and_keeps_v2_in_shadow(monkeypatch, conti
             "statistics": [{"type": "Corner Kicks", "value": 4}],
         },
     ]
-    fixture = {"fixture": {"status": {"short": "2H", "elapsed": 60}}}
+    fixture = {
+        "fixture": {"status": {"short": "2H", "elapsed": 60}},
+        "teams": {
+            "home": {"id": match.home_team.remote_id},
+            "away": {"id": match.away_team.remote_id},
+        },
+    }
     save_sample(match, fixture, statistics, [])
     sample = match.live_samples.get()
     assert sample.forecasts["home"]["version"] == "corner-pace-v1"

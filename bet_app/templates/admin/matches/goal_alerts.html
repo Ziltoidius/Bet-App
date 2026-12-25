@@ -1,0 +1,19 @@
+{% extends "admin/change_list.html" %}
+
+{% block content_title %}
+  {{ block.super }}
+  <div class="module">
+    <h2>Full-time results for selected alerts</h2>
+    <p>
+      <strong>{{ rate }} hit rate</strong> · {{ hits }} hits in {{ graded }} graded alerts · {{ pending }} pending · {{ ungraded }} ungraded
+    </p>
+    <p>
+      Each rule signals once per match. A hit requires another goal by the end of regulation. Filter by strategy to review each rule separately.
+    </p>
+    {% if perms.matches.view_goalsample %}
+      <p>
+        <a href="{% url 'admin:matches_goalsample_changelist' %}">View captured matches and statistics</a>
+      </p>
+    {% endif %}
+  </div>
+{% endblock content_title %}

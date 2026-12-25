@@ -5,6 +5,7 @@ from django.db.models import Q
 
 from bet_app.apps.core_data.models import Competition
 
+from .corner_identity import match_teams
 from .models import Match
 from .models import MatchAnalysisSnapshot
 from .models import MatchTeamStatistics
@@ -25,7 +26,7 @@ def record_regulation_baseline(match, captured_at):
         return
 
     values = {}
-    evidence = {}
+    evidence = {"team_ids": match_teams(match)}
     for side in MatchTeamStatistics.Side.values:
         team_id = getattr(match, f"{side}_team_id")
         average, inputs = regulation_corner_average(team_id, captured_at)

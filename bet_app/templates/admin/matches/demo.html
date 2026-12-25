@@ -1,0 +1,83 @@
+{% extends "admin/base_site.html" %}
+
+{% load static %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'admin/css/forms.css' %}" />
+{% endblock extrastyle %}
+{% block breadcrumbs %}
+  <div class="breadcrumbs">
+    <a href="{% url 'admin:index' %}">Home</a> ›
+    <a href="{% url 'admin:matches_livematchsample_changelist' %}">Live match samples</a> › Strategy demo
+  </div>
+{% endblock breadcrumbs %}
+{% block content %}
+  <p>Offline simulation. Favorite selections are hypothetical. Replay sends no messages and saves no decisions.</p>
+  <form method="get">
+    <fieldset class="module aligned">
+      {% for field in form %}
+        <div class="form-row">
+          {{ field.errors }}
+          {{ field.label_tag }} {{ field }}
+          {% if field.help_text %}<span class="help">{{ field.help_text }}</span>{% endif %}
+        </div>
+      {% endfor %}
+    </fieldset>
+    <div class="submit-row">
+      <input type="submit" value="Run replay" class="default" />
+      <a href="{% url 'admin:matches_livematchsample_demo' %}">Reset to synthetic match</a>
+    </div>
+  </form>
+  {% if match %}
+    <h2>{{ match }} · {{ scenario }} v{{ revision }}</h2>
+    {% if invalid %}<p class="errornote">Skipped invalid sample IDs {{ invalid|join:", " }}</p>{% endif %}
+    <p>
+      Each qualifying observation simulates one alert per market. Both strategies use the same trailing favorite rule.
+    </p>
+    <div class="module results">
+      <table>
+        <caption>Replay history</caption>
+        <thead>
+          <tr>
+            <th>Capture</th>
+            <th>Clock</th>
+            <th>Home – away</th>
+            <th>Goals</th>
+            <th>Corners</th>
+            <th>Decision reason</th>
+            <th>Simulated alerts</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>
+              <td>{{ row.sample }}</td>
+              <td>
+                {{ row.clock.status }} {{ row.clock.elapsed|default_if_none:"?" }}′
+                {% if row.clock.extra %}+{{ row.clock.extra }}{% endif %}
+              </td>
+              <td>{{ row.score.home|default_if_none:"?" }} – {{ row.score.away|default_if_none:"?" }}</td>
+              {% for decision in row.decisions %}
+                <td>
+                  {{ decision.strategy_id }} v{{ decision.revision }} · <strong>{{ decision.status }}</strong>
+                </td>
+              {% empty %}
+                <td colspan="2">SKIPPED</td>
+              {% endfor %}
+              <td>{{ row.reason }}</td>
+              <td>
+                {% for decision in row.decisions %}
+                  {% if decision.status == "MATCHED" %}
+                    {{ decision.strategy_id }}
+                    <br />
+                  {% endif %}
+                {% endfor %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+{% endblock content %}

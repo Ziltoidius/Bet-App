@@ -1,0 +1,13 @@
+{% extends "admin/change_list.html" %}
+
+{% block object-tools-items %}
+  <li>
+    <a href="{% url 'admin:matches_livematchsample_demo' %}">Strategy demo</a>
+  </li>
+  {% if perms.matches.view_corneralert and perms.matches.view_yellowcardalert %}
+    <li>
+      <a href="{% url 'admin:matches_livematchsample_comparison' %}">Weekly alert comparison</a>
+    </li>
+  {% endif %}
+  {{ block.super }}
+{% endblock object-tools-items %}

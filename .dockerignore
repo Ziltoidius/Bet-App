@@ -13,3 +13,8 @@ venv
 
 .venv/
 .env
+
+# Local match lab (local Compose uses the project bind mount)
+frontend/
+simulator/
+db_dumps/simulation.jsonl.gz

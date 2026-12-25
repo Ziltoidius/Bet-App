@@ -1,24 +1,25 @@
 # Football analytics architecture progress
 
-Last verified December 14, 2026.
+Last verified December 23, 2026 (Mexico City).
 
 Use this tracker to find the current status and the next action for each
 roadmap step. Use [v2.3](Football_Analytics_Master_Roadmap_v2.3.md) for current planning,
 with §15 controlling revised scope. [v2.2](Football_Analytics_Master_Roadmap_v2.2.md)
 records the review proposal and [v2.1](football_analytics_platform_master_roadmap_v2_1.md)
 provides context for the earlier audit. The [shared change record](../project-requirements/changes/2026-12-08-football-analytics-architecture.md)
-holds the detailed evidence and decisions.
+holds the detailed evidence and decisions. See the [roadmap review](roadmap-review/README.md)
+for the post-P4 audit and [Claude handoff](roadmap-review/claude.md).
 
 ## Phase and gate status
 
 | Phase | Work status | Gate disposition |
 | --- | --- | --- |
-| P0 · Audit and feasibility | In progress | G0 open. Batch shape, pilot quota and local infrastructure have evidence. Freshness, market availability and deployment validation remain open. |
+| P0 · Audit and feasibility | Audit completed for offline P1 | Conditional GO for offline contracts at owner request. [Closeout](P0/p0_v2_3_closure.md). Live feasibility risks remain tracked. |
 | P0.5 · Prospective capture | In progress | G0.5 entry approved for the scoped captures. First pilot verified. Full-match validation and continuation checks remain open. |
-| P1 · Shared contracts and league policy | Offline fixture-detail normalization, replay and rolling windows completed. | G1 pending. The owner requested this offline slice while G0 evidence is collected. |
-| P2 · Baselines and benchmarks | Not started | G2 pending. The G0 replay acceptance draft is a planning input. |
-| P3 · Goal shadow pilot | Not started | G3 pending. |
-| P4 · Legacy alert parity | Not started | G4 pending. The comparator audit below is a planning input. |
+| P1 · Shared contracts and league policy | Offline normalization, legacy adapter, replay, rolling windows and shared S01 preparation completed. | G1 technical PASS for offline P1. [Review](P1/p1_g1_review.md). Full matches suite passed on PostgreSQL (74 tests). |
+| P2 · Baselines and benchmarks | Complete | G2 approved by owner December 23. [Paired comparison](P2/p2_model_b_comparison.md) and [validation plan](P3/goal_shadow.md). |
+| P3 · Goal shadow pilot | In progress | [Local policy and opportunity tracking](P3/goal_shadow.md) active. G3 pending. |
+| P4 · Legacy alert parity | In progress | [P4 frozen replay and team identity investigation](P4/README.md). G4 pending. |
 | P5 · Evidence-led improvements | Not started | G5 pending. |
 | P6 · Untouched holdout evaluation | Not started | G6 pending. |
 | P7 · Canary and cutover | Not started | G7 pending. |
@@ -38,13 +39,13 @@ See the [v2.3 remaining checks](P0/p0_v2_3_remaining_checks.md) for the reposito
 | Measure peak legacy traffic, fallbacks and remaining overlap budget | Open | First overlap checkpoint shows a 513-request drop in shared daily headroom over 27 minutes. Peak usage and endpoint attribution still need a representative busy window. [Checkpoint](../project-requirements/changes/2026-12-08-football-analytics-architecture.md#p0-remaining-evidence-and-first-matchday-checkpoint) |
 | Measure batch freshness against standalone feeds | Open | Both clocks advanced and reported counters agreed, but corners and cards did not change during the comparison. Find a paired window with observed changes and compare with the request offset. |
 | Measure provider delay against independent observations | Open | Timestamp visible goals, corners and cards on 3–5 matches, with reference delay and polling uncertainty. Four manual fixtures have saved score comparisons. The isolated production restore recovered both December 12 fixtures. Absolute on-field timing remains uncertain. [Production reconciliation](P0/p0_december_12_production_reconciliation.md) [December 12 audit](../project-requirements/changes/2026-12-08-football-analytics-architecture.md#december-12-manual-logs-and-local-database-audit) [Event log guide](P0/p0_manual_observation_guide.md#2-independent-events) |
-| Build a league/season coverage matrix and check timing | In progress | Legacy and partial live observations are documented. Analyze full-match captures for missingness, counter changes and corrections, stoppage and clock/score/stat synchronization. |
+| Build a league/season coverage matrix and check timing | **Completed for observed coverage** | [Matrix](P0/p0_v2_3_capability_matrix.md), 30,695 observations across 32 competition-season groups. Exact freshness and period settlement are separate evidence gaps. |
 | Review published market settlement rules | **Completed** | Caliente card counts and booking points differ from the yellow-only forecast target. [Market findings](../project-requirements/changes/2026-12-08-football-analytics-architecture.md#g0-batch-market-and-deployment-feasibility) |
-| Observe actual market availability and feasibility | Open | Log permitted live market observations with exact line, scope, period, price and open/suspended state. Confirm authorized storage and applicable rights before using odds. Economic feasibility and usable alert lead time remain open. [Market log guide](P0/p0_manual_observation_guide.md#3-market-observations) |
+| Observe actual market availability and feasibility | **Availability review completed**; feasibility open | Log permitted live market observations with exact line, scope, period, price and open/suspended state. Confirm authorized storage and applicable rights before using odds. Economic feasibility and usable alert lead time remain open. [Market log guide](P0/p0_manual_observation_guide.md#3-market-observations) |
 | Measure local deployment baseline | **Completed** | Local disk, Docker memory, service usage, PostgreSQL connections and Redis settings measured. [Deployment snapshot](../project-requirements/changes/2026-12-08-football-analytics-architecture.md#g0-batch-market-and-deployment-feasibility) |
 | Validate deployment target and recovery | Open | Confirm target host and owner. Check peak worker/queue load, database indexes and contention, backups and restore, Redis recovery and delivery constraints. |
 | Draft replay and numerical evaluation acceptance | **Completed** | [Replay acceptance draft](../project-requirements/changes/2026-12-08-football-analytics-architecture.md#draft-replay-acceptance-for-g0-review). Approval and preregistration remain pending. |
-| Close G0 | Open | Consolidate the evidence, including existing alert/outcome availability and gaps. Assign reviewers, review feasibility and thresholds, document the additive migration/test/rollback plan and record owner disposition. |
+| Close G0 | **Conditional GO for offline P1** | [Closeout](P0/p0_v2_3_closure.md) records observed evidence, owner request, migration approach and outstanding live risks. Promotion remains gated. |
 
 ## P0.5 capture checklist
 
@@ -61,20 +62,46 @@ See the [v2.3 remaining checks](P0/p0_v2_3_remaining_checks.md) for the reposito
 
 | Step | Status | Next action |
 | --- | --- | --- |
-| Audit scenario reconstructibility in P0 | Open | Extend the coverage matrix by competition, season, period, metric and market scope. Verify frozen pre-match strength, aggregate score where applicable, goal confirmation and reversals, independent restart evidence, measured clock precision, and halftime totals. Record source, date, sample size, and last usable stats and odds minutes. |
-| Align the P1 draft with §15 | Open | Keep the snapshot and provenance mapping. Define immutable as-of context, same-period 5/10/15/30-minute windows and pure ScenarioEvaluation and StrategyEvaluation. Prove that goals and corners consume the same TRAILING_FAVORITE result and that a frozen 36′ context yields identical output in isolation and after a 34′ evaluation. |
+| Audit scenario reconstructibility in P0 | Reviewed; evidence gaps retained | Extend the coverage matrix by competition, season, period, metric and market scope. Verify frozen pre-match strength, aggregate score where applicable, goal confirmation and reversals, independent restart evidence, measured clock precision, and halftime totals. Record source, date, sample size, and last usable stats and odds minutes. |
+| Align the P1 draft with §15 | **Completed for offline preparation** | Keep the snapshot and provenance mapping. Define immutable as-of context, same-period 5/10/15/30-minute windows and pure ScenarioEvaluation and StrategyEvaluation. Prove that goals and corners consume the same TRAILING_FAVORITE result and that a frozen 36′ context yields identical output in isolation and after a 34′ evaluation. |
 | Stateful opportunities and alert policy | Deferred to P3 | Plan transitions, confirmations, expiry, retirement, outbox and typed policy registration under P3. YAML parsing can be considered in P5 after parity. Admin editing remains deferred. |
 
 ## P1 preparation
 
 - [x] Map [demo contracts](P1/p1_offline_demo_contracts.md) to the existing fixture, statistics and policy inputs.
 - [x] Document the synthetic snapshot example, first five-minute window and acceptance cases.
-- [ ] Review contracts and record G0 disposition.
+- [x] Record limited G0 disposition for offline P1. Contract review continues under v2.3.
 - [x] Implement and verify the offline fixture-detail normalization slice. [Verification](P1/p1_observation_normalization.md)
 - [x] Implement and verify [deterministic replay and same-period rolling windows](P1/p1_deterministic_replay.md).
 - [x] Draft [synthetic shared-scenario acceptance cases](P1/p1_synthetic_scenario_test.md).
-- [ ] Add legacy normalization and shared scenario evaluation after scope review.
-- [ ] Review policy persistence, Django admin, additive migration and rollback before integrating with any live path.
+- [x] Implement legacy normalization, shared scenario evaluation and new metrics. [Evidence and tests](P1/p1_shared_scenario_and_legacy_preparation.md)
+- [x] Document existing strategy integration boundaries for P4 parity.
+- [x] Record [G1 review](P1/p1_g1_review.md).
+- [x] Correct ambiguous out-of-range period clocks and rerun the gate. Policy persistence, Django admin, additive migration and rollback will be reviewed before the relevant live integration.
+
+## Offline admin demo
+
+Open Live match samples in Django admin and choose Strategy demo or Replay
+match. The read-only S01 preview uses hypothetical favorites. The
+[corner and yellow-card plan](P1/corner_and_yellow_card_catalogue.md)
+defines the next experiments after G2 review. Local Telegram delivery is disabled.
+
+## Local goal pilot and December 24 review
+
+The owner requested early local research during P2. Two roadmap
+rules run across available live competitions. Review Goal alerts in Django
+admin with the Yesterday filter for December 23 in Mexico City. Check
+Goal samples for match and statistics coverage. Record distinct fixtures,
+hits, misses, pending and ungraded alerts by rule and competition.
+Count matches hit by both rules separately when comparing strategies.
+Inspect missing anchors, incomplete statistics and score corrections
+before changing thresholds. The first day is a diagnostic sample.
+
+1. Collect the frozen 400-fixture validation cohort with A as reference and B as challenger.
+2. Review P3 shadow outcomes and compare observed traffic with the [durable benchmark](P3/goal_shadow.md#durable-benchmark-and-simulated-outbox).
+3. Compare corners and cards against legacy on common fixtures in P4.
+   Use P5 for versioned changes, P6 for untouched holdout evaluation and
+   P7 for controlled rollout after review.
 
 ## Updating this tracker
 

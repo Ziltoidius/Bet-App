@@ -76,6 +76,10 @@ def live_corner_quotes(monkeypatch, settings):
                         "id": fixture_id,
                         "status": {"short": "1H", "elapsed": 26},
                     },
+                    "teams": {
+                        "home": {"id": match.home_team.remote_id},
+                        "away": {"id": match.away_team.remote_id},
+                    },
                     "statistics": [
                         {
                             "team": {"id": team.remote_id},
@@ -251,3 +255,64 @@ def test_v3_queues_on_commit_before_the_quote_expires(
     assert push_telegram_market_corner_alert.run(alert.pk)["sent"] == 1
     assert push_telegram_corner_alerts.run(since, "v3")["sent"] == 0
     send.assert_called_once()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        ("swapped", "PROVIDER_TEAM_MISMATCH"),
+        ("missing", "MISSING_PROVIDER_TEAMS"),
+        ("unpinned", "UNPINNED_PREDICTION"),
+        ("reassigned", "PREDICTION_TEAM_MISMATCH"),
+    ],
+)
+def test_identity_blocks_corner_alerts(live_corner_quotes, monkeypatch, change, reason):
+    match, _, _, fetch = live_corner_quotes
+    if change == "unpinned":
+        match.analysis_snapshots.update(baseline_evidence={})
+    if change == "reassigned":
+        match.home_team, match.away_team = match.away_team, match.home_team
+        match.save()
+
+    def provider(key, endpoint, **filters):
+        data = fetch(key, endpoint, **filters)
+        if endpoint == "fixtures":
+            if change == "missing":
+                del data[0]["teams"]
+            elif change == "swapped":
+                teams = data[0]["teams"]
+                teams["home"], teams["away"] = teams["away"], teams["home"]
+        return data
+
+    monkeypatch.setattr("bet_app.apps.matches.live_match_monitor.fetch", provider)
+    enqueue = Mock()
+    monitor_live_corners(publish_market_alerts=True, on_market_alert=enqueue)
+    sample = match.live_samples.get()
+    assert sample.fixture["_corner_identity"]["blocked"]["prediction"] == reason
+    assert sample.team_statistics
+    assert sample.forecasts == sample.shadow_forecasts == {}
+    assert sample.corner_market_snapshot.candidate == {}
+    assert not CornerAlert.objects.exists()
+    enqueue.assert_not_called()
+
+
+@pytest.mark.django_db
+def test_reassignment_before_delivery(live_corner_quotes, monkeypatch):
+    match, _, now, _ = live_corner_quotes
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", TOKEN)
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", str(CHAT_ID))
+    monitor_live_corners(publish_market_alerts=True)
+    assert CornerAlert.objects.filter(version="v3").exists()
+    match.home_team, match.away_team = match.away_team, match.home_team
+    match.save()
+    send = Mock()
+    monkeypatch.setattr("bet_app.apps.matches.telegram_alerts.send_message", send)
+    assert (
+        push_telegram_corner_alerts.run((now - timedelta(minutes=1)).isoformat(), "v3")[
+            "sent"
+        ]
+        == 0
+    )
+    send.assert_not_called()
+    assert not TelegramCornerDelivery.objects.exists()

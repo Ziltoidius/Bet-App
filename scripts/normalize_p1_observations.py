@@ -7,6 +7,9 @@ import sys
 from http import HTTPStatus
 from pathlib import Path
 
+from bet_app.apps.matches.legacy_observation_normalization import (
+    normalize_legacy_export,
+)
 from bet_app.apps.matches.observation_normalization import normalize_fixture_detail
 
 
@@ -85,8 +88,19 @@ def main():
     parser.add_argument(
         "--run-id", required=True, help="Stable identity of the original capture run."
     )
+    parser.add_argument(
+        "--legacy-export",
+        action="store_true",
+        help="Read a grouped sanitized legacy JSON export.",
+    )
     args = parser.parse_args()
-    for row in normalize_capture(args.capture_folder, args.run_id):
+    if args.legacy_export:
+        rows = normalize_legacy_export(
+            json.loads(args.capture_folder.read_text()), args.run_id
+        )
+    else:
+        rows = normalize_capture(args.capture_folder, args.run_id)
+    for row in rows:
         sys.stdout.write(json.dumps(row, sort_keys=True, allow_nan=False) + "\n")
 
 

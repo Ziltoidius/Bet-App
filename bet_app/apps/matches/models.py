@@ -373,3 +373,126 @@ class TelegramYellowCardDelivery(TelegramDeliveryAttempt):
                 name="unique_telegram_yellow_card_delivery",
             ),
         ]
+
+
+class GoalSample(models.Model):
+    fixture_id = models.PositiveIntegerField()
+    matchup = models.CharField(max_length=300)
+    competition = models.CharField(max_length=200)
+    captured_at = models.DateTimeField(db_index=True)
+    minute = models.PositiveSmallIntegerField(null=True)
+    observation = models.JSONField()
+
+    class Meta:
+        ordering = ("-captured_at",)
+        indexes = [
+            models.Index(
+                fields=["fixture_id", "-captured_at"], name="goal_fixture_time"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.matchup} · {self.minute} min"
+
+
+class GoalAlert(models.Model):
+    class Outcome(models.TextChoices):
+        PENDING = "pending", "Pending"
+        HIT = "hit", "Hit"
+        MISS = "miss", "Miss"
+        UNGRADED = "ungraded", "Ungraded"
+
+    sample = models.ForeignKey(GoalSample, on_delete=models.PROTECT)
+    fixture_id = models.PositiveIntegerField()
+    strategy = models.CharField(max_length=48)
+    line = models.DecimalField(max_digits=5, decimal_places=1)
+    evidence = models.JSONField()
+    outcome = models.CharField(max_length=10, choices=Outcome, default=Outcome.PENDING)
+    final_score = models.CharField(max_length=20, blank=True)
+    settled_at = models.DateTimeField(null=True)
+
+    class Meta:
+        ordering = ("-sample__captured_at", "-pk")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["fixture_id", "strategy"], name="one_goal_alert_per_rule"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.strategy} · {self.sample} · Over {self.line}"
+
+
+class GoalPolicyRevision(models.Model):
+    revision = models.PositiveIntegerField(unique=True)
+    definition = models.JSONField()
+    digest = models.CharField(max_length=64)
+    effective_at = models.DateTimeField()
+    retired_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                models.Value(1),
+                condition=models.Q(retired_at__isnull=True),
+                name="single_current_goal_policy",
+            )
+        ]
+
+    def __str__(self):
+        return f"Goal shadow v{self.revision}"
+
+
+class GoalOpportunity(models.Model):
+    class State(models.TextChoices):
+        CANDIDATE = "candidate", "Candidate"
+        ARMED = "armed", "Armed"
+        CONFIRMED = "confirmed", "Confirmed"
+        EXPIRED = "expired", "Expired"
+        INVALIDATED = "invalidated", "Invalidated"
+
+    policy = models.ForeignKey(GoalPolicyRevision, on_delete=models.PROTECT)
+    fixture_id = models.PositiveIntegerField()
+    anchor = models.ForeignKey(GoalSample, on_delete=models.PROTECT)
+    line = models.DecimalField(max_digits=5, decimal_places=1)
+    state = models.CharField(max_length=16, choices=State)
+    expires_at = models.DateTimeField(db_index=True)
+    updated_at = models.DateTimeField()
+    reason = models.CharField(max_length=64)
+    contributors = models.JSONField(default=list)
+
+    class Meta:
+        ordering = ("-updated_at", "-pk")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["fixture_id", "policy"],
+                condition=models.Q(state__in=["candidate", "armed"]),
+                name="single_open_goal_opportunity",
+            ),
+            models.UniqueConstraint(
+                fields=["fixture_id", "policy", "line"],
+                condition=models.Q(state="confirmed"),
+                name="unique_goal_shadow_confirmation",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.anchor} · Over {self.line} · {self.state}"
+
+
+class GoalDecision(models.Model):
+    policy = models.ForeignKey(GoalPolicyRevision, on_delete=models.PROTECT)
+    sample = models.OneToOneField(GoalSample, on_delete=models.PROTECT)
+    opportunity = models.ForeignKey(
+        GoalOpportunity, on_delete=models.PROTECT, null=True
+    )
+    action = models.CharField(max_length=20)
+    reason = models.CharField(max_length=64)
+    evaluations = models.JSONField()
+    decided_at = models.DateTimeField()
+
+    class Meta:
+        ordering = ("-decided_at", "-pk")
+
+    def __str__(self):
+        return f"{self.sample} · {self.action}"

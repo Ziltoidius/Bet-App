@@ -1,0 +1,16 @@
+{
+  "name": "bet-app-simulator",
+  "private": true,
+  "scripts": {
+    "build": "esbuild src/main.jsx --bundle --minify --outfile=dist/app.js",
+    "dev": "npm run build && cd .. && .venv/bin/python -m simulator.server"
+  },
+  "dependencies": {
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "lucide-react": "0.564.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.27.3"
+  }
+}

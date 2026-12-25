@@ -62,3 +62,13 @@ The 36′ window is part of the frozen input for both runs. Rebuilding it
 from a standalone 36′ observation would change the test input. Use fixed
 clocks and local synthetic fixtures. No live provider, database, market,
 or delivery access is needed.
+
+## 4. Catalogue v0.2 additions
+
+The [catalogue review](p1_shared_strategy_catalogue_review.md) adds
+explicit favorite states UNKNOWN, NONE and TEAM. Test a verified
+NONE and a known different favorite returning FALSE, an away favorite
+using its own score, a classification acquired after kickoff returning
+UNKNOWN, and a known stale score returning UNKNOWN for the favorite.
+Reject an inconsistent fixture or team ID. Verify that mutation of the
+original nested input dictionaries cannot affect a frozen context.

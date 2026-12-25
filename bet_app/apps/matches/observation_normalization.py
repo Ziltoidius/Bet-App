@@ -25,6 +25,8 @@ METRICS = {
     "Total Shots": "total_shots",
     "Shots on Goal": "shots_on_target",
     "Shots insidebox": "shots_inside_box",
+    "Blocked Shots": "blocked_shots",
+    "Fouls": "fouls",
     "expected_goals": "xg",
 }
 SIDES = ("home", "away")
@@ -138,7 +140,9 @@ def normalize_fixture_detail(detail, *, source, timing):
         "source": {"kind": "fixture_detail", **source},
         "kickoff_utc": utc_timestamp(fixture["date"]) if fixture.get("date") else None,
         "available_at_utc": utc_timestamp(timing["finished_at"]),
-        "request_started_at_utc": utc_timestamp(timing["started_at"]),
+        "request_started_at_utc": (
+            utc_timestamp(timing["started_at"]) if timing.get("started_at") else None
+        ),
         "headers_received_at_utc": (
             utc_timestamp(timing["received_at"]) if timing.get("received_at") else None
         ),

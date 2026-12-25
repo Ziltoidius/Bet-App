@@ -9,11 +9,14 @@ from urllib.error import URLError
 from urllib.request import Request
 from urllib.request import urlopen
 
+from django.conf import settings
 from django.core.management.base import CommandError
 from django.db.models import Exists
 from django.db.models import OuterRef
 from django.utils import timezone
 
+from .corner_identity import match_teams
+from .corner_identity import provider_teams
 from .corner_markets import MAX_QUOTE_AGE
 from .models import CornerAlert
 from .models import LiveMatchSample
@@ -77,6 +80,9 @@ def alert_destination(topic_variable):
 
 
 def telegram_request(token, method, **parameters):
+    if not settings.TELEGRAM_ALERTS_ENABLED and method in {"sendMessage", "sendPhoto"}:
+        msg = "Telegram alerts are disabled in local settings."
+        raise CommandError(msg)
     request = Request(
         f"https://api.telegram.org/bot{token}/{method}",
         data=json.dumps(parameters).encode(),
@@ -148,6 +154,8 @@ def confirmed_message_id(result):
 
 
 def deliver_corner_alerts(since, *, version=CornerAlert.Version.V1, alert_id=None):
+    if not settings.TELEGRAM_ALERTS_ENABLED:
+        return {"status": "disabled", "sent": 0}
     token = bot_token()
     chat_id, topic = alert_destination("TELEGRAM_CORNERS_TOPIC_ID")
     existing = TelegramCornerDelivery.objects.filter(
@@ -175,6 +183,11 @@ def deliver_corner_alerts(since, *, version=CornerAlert.Version.V1, alert_id=Non
         ).select_related("sample__corner_market_snapshot")
     counts = {"sent": 0, "rejected": 0, "uncertain": 0}
     for alert in alerts:
+        fixture = alert.sample.fixture
+        if ("teams" in fixture or "_corner_identity" in fixture) and provider_teams(
+            fixture
+        ) != match_teams(alert.match):
+            continue
         if version == CornerAlert.Version.V3 and not current_market_quote(alert):
             continue
         delivery, created = TelegramCornerDelivery.objects.get_or_create(
@@ -196,6 +209,8 @@ def deliver_corner_alerts(since, *, version=CornerAlert.Version.V1, alert_id=Non
 
 
 def deliver_yellow_card_alerts(since):
+    if not settings.TELEGRAM_ALERTS_ENABLED:
+        return {"status": "disabled", "sent": 0}
     token = bot_token()
     chat_id, topic = alert_destination("TELEGRAM_YELLOW_CARDS_TOPIC_ID")
     existing = TelegramYellowCardDelivery.objects.filter(

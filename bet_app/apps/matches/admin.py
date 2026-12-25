@@ -1,11 +1,25 @@
+from datetime import timedelta
 from zoneinfo import ZoneInfo
 
 from django.contrib import admin
+from django.core.exceptions import PermissionDenied
+from django.db.models import Count
+from django.template.response import TemplateResponse
+from django.urls import path
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import format_html
 
+from .alert_comparison import weekly_comparison
+from .demo_dashboard import demo_context
 from .fixture_refresh import SCHEDULE_TIMEZONE
 from .models import CornerAlert
 from .models import FixtureImportRun
+from .models import GoalAlert
+from .models import GoalDecision
+from .models import GoalOpportunity
+from .models import GoalPolicyRevision
+from .models import GoalSample
 from .models import KickoffAlert
 from .models import LiveCornerMarketSnapshot
 from .models import LiveMatchSample
@@ -151,12 +165,60 @@ class MatchAnalysisSnapshotAdmin(admin.ModelAdmin):
 
 @admin.register(LiveMatchSample)
 class LiveMatchSampleAdmin(admin.ModelAdmin):
+    change_list_template = "admin/matches/sample_list.html"
+
+    def get_urls(self):
+        return [
+            path(
+                "comparison/",
+                self.admin_site.admin_view(self.comparison),
+                name="matches_livematchsample_comparison",
+            ),
+            path(
+                "demo/",
+                self.admin_site.admin_view(self.demo),
+                name="matches_livematchsample_demo",
+            ),
+            *super().get_urls(),
+        ]
+
+    def comparison(self, request):
+        if not self.has_view_permission(request) or not all(
+            self.admin_site.get_model_admin(model).has_view_permission(request)
+            for model in (CornerAlert, YellowCardAlert)
+        ):
+            raise PermissionDenied
+        context = {
+            **self.admin_site.each_context(request),
+            "title": "Weekly alert comparison",
+            **weekly_comparison(request.GET.get("week"), self.get_queryset(request)),
+        }
+        return TemplateResponse(request, "admin/matches/comparison.html", context)
+
+    def demo(self, request):
+        if not self.has_view_permission(request):
+            raise PermissionDenied
+        context = {
+            **self.admin_site.each_context(request),
+            "title": "Strategy demo",
+            **demo_context(request.GET, self.get_queryset(request)),
+        }
+        return TemplateResponse(request, "admin/matches/demo.html", context)
+
+    @admin.display(description="Strategy demo")
+    def replay(self, sample):
+        url = reverse("admin:matches_livematchsample_demo")
+        return format_html(
+            '<a href="{}?fixture={}">Replay match</a>', url, sample.match.remote_id
+        )
+
     list_display = (
         "match",
         "elapsed_minute",
         "v1_chances",
         "v2_chances",
         "captured_at",
+        "replay",
     )
     readonly_fields = (
         *list_display,
@@ -311,3 +373,146 @@ class YellowCardAlertAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+class ReadOnlyGoalAdmin(admin.ModelAdmin):
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(GoalSample)
+class GoalSampleAdmin(ReadOnlyGoalAdmin):
+    list_display = ("matchup", "competition", "fixture_id", "minute", "captured_at")
+    search_fields = ("matchup", "competition", "=fixture_id")
+    date_hierarchy = "captured_at"
+
+
+class GoalReviewPeriod(admin.SimpleListFilter):
+    title = "Mexico City review period"
+    parameter_name = "review"
+
+    def lookups(self, request, model_admin):
+        return (
+            ("24h", "Last 24 hours"),
+            ("today", "Today"),
+            ("yesterday", "Yesterday"),
+        )
+
+    def queryset(self, request, queryset):
+        now = timezone.localtime(timezone=ZoneInfo(SCHEDULE_TIMEZONE))
+        midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        if self.value() == "24h":
+            return queryset.filter(sample__captured_at__gte=now - timedelta(hours=24))
+        if self.value() == "today":
+            return queryset.filter(sample__captured_at__gte=midnight)
+        if self.value() == "yesterday":
+            return queryset.filter(
+                sample__captured_at__gte=midnight - timedelta(days=1),
+                sample__captured_at__lt=midnight,
+            )
+        return queryset
+
+
+@admin.register(GoalAlert)
+class GoalAlertAdmin(ReadOnlyGoalAdmin):
+    change_list_template = "admin/matches/goal_alerts.html"
+    list_display = (
+        "local_time",
+        "sample",
+        "competition",
+        "strategy",
+        "score",
+        "target",
+        "outcome",
+        "final_score",
+    )
+    list_select_related = ("sample",)
+    list_filter = ("strategy", "outcome", GoalReviewPeriod, "sample__competition")
+    search_fields = ("sample__matchup", "=fixture_id")
+    fields = (
+        "local_time",
+        "fixture_id",
+        "sample",
+        "competition",
+        "strategy",
+        "score",
+        "target",
+        "evidence",
+        "outcome",
+        "final_score",
+        "settled_at",
+    )
+    readonly_fields = ("local_time", "competition", "score", "target")
+
+    @admin.display(description="Mexico City", ordering="sample__captured_at")
+    def local_time(self, alert):
+        return timezone.localtime(
+            alert.sample.captured_at, ZoneInfo(SCHEDULE_TIMEZONE)
+        ).strftime("%Y-%m-%d %H:%M")
+
+    @admin.display(description="Competition")
+    def competition(self, alert):
+        return alert.sample.competition
+
+    @admin.display(description="At alert")
+    def score(self, alert):
+        score = alert.sample.observation["score"]
+        return f"{score['home']}-{score['away']}"
+
+    @admin.display(description="Full time")
+    def target(self, alert):
+        return f"Over {alert.line}"
+
+    def changelist_view(self, request, extra_context=None):
+        response = super().changelist_view(request, extra_context)
+        if not hasattr(response, "context_data"):
+            return response
+        alerts = response.context_data["cl"].queryset
+        counts = dict(
+            alerts.order_by().values_list("outcome").annotate(count=Count("pk"))
+        )
+        hits = counts.get("hit", 0)
+        graded = hits + counts.get("miss", 0)
+        response.context_data.update(
+            hits=hits,
+            graded=graded,
+            pending=counts.get("pending", 0),
+            ungraded=counts.get("ungraded", 0),
+            rate=f"{hits / graded:.1%}" if graded else "—",
+        )
+        return response
+
+
+@admin.register(GoalPolicyRevision)
+class GoalPolicyRevisionAdmin(ReadOnlyGoalAdmin):
+    list_display = ("revision", "effective_at", "retired_at", "digest")
+
+
+@admin.register(GoalOpportunity)
+class GoalOpportunityAdmin(ReadOnlyGoalAdmin):
+    list_display = (
+        "anchor",
+        "line",
+        "state",
+        "reason",
+        "contributors",
+        "updated_at",
+        "policy",
+    )
+    list_filter = ("state", "policy", "reason")
+    search_fields = ("=fixture_id", "anchor__matchup")
+    list_select_related = ("anchor", "policy")
+
+
+@admin.register(GoalDecision)
+class GoalDecisionAdmin(ReadOnlyGoalAdmin):
+    list_display = ("sample", "action", "reason", "policy", "decided_at")
+    list_filter = ("action", "policy", "reason")
+    search_fields = ("=sample__fixture_id", "sample__matchup")
+    list_select_related = ("sample", "policy")

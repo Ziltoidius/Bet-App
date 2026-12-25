@@ -29,8 +29,11 @@ For each accepted observation, attempt 5-, 10-, 15- and 30-minute windows.
 Use the latest prior accepted observation at the exact target integer
 minute in the same half. These are minute-resolution deltas. The replay
 does not interpolate, infer exact seconds, or earn a valid anchor by
-crossing halftime. Stoppage observations with a nonzero extra minute
-remain in the trace and cannot serve as endpoints in this first slice.
+crossing halftime. Regulation windows require absolute elapsed within
+0–45 for the first half or 45–90 for the second. An out-of-range clock
+stays in the trace with INELIGIBLE_MATCH_CLOCK and does not advance
+accepted history. Known stoppage (nonzero extra) remains visible with
+ineligible windows. Extra time and shootouts are out of regulation.
 Failure to find an eligible anchor produces an explicit window status.
 
 Each anchored window includes both observation IDs and separate home
